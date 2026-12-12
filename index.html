@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>حومة سيتي 16</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@500;700;900&display=swap');
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#08090c;color:white;font-family:Cairo,Arial,sans-serif}
+#game{position:fixed;inset:0}canvas{display:block}
+#loading{position:fixed;inset:0;z-index:20;background:radial-gradient(circle at 50% 40%,#3b2c16,#08090d 72%);display:flex;align-items:center;justify-content:center;flex-direction:column;transition:opacity .7s}
+#loading img{width:min(82vw,440px);max-height:58vh;object-fit:contain;border-radius:18px;box-shadow:0 0 55px #ffb00055}
+.loader{margin-top:22px;width:min(70vw,300px);height:8px;border-radius:20px;background:#ffffff22;overflow:hidden}
+.loader i{display:block;height:100%;width:0;background:linear-gradient(90deg,#00e65b,#ffca05);animation:load 2.4s ease forwards}
+@keyframes load{to{width:100%}}
+#loading p{color:#ffe7a1;font-weight:900;letter-spacing:.5px}
+#hud{position:fixed;inset:0;pointer-events:none;z-index:5}
+#brand{position:absolute;top:12px;right:14px;padding:7px 13px;border-radius:12px;background:#080b10a8;border:1px solid #ffffff28;font-weight:900;text-shadow:0 2px 5px #000}
+#hint{position:absolute;bottom:20px;left:50%;transform:translateX(-50%);padding:9px 15px;border-radius:12px;background:#080b10c9;border:1px solid #ffffff30;font-size:13px;white-space:nowrap}
+#bubble{position:absolute;left:50%;top:23%;transform:translateX(-50%);padding:12px 18px;border-radius:15px;background:#fff;color:#161616;font-weight:900;font-size:clamp(15px,3vw,23px);box-shadow:0 5px 25px #0008;display:none;white-space:nowrap}
+#bubble:after{content:"";position:absolute;bottom:-10px;left:50%;border-width:10px 10px 0;border-style:solid;border-color:#fff transparent transparent;transform:translateX(-50%)}
+#controls{position:absolute;bottom:18px;left:16px;display:flex;gap:8px;pointer-events:auto}
+.ctrl{width:52px;height:52px;border-radius:15px;border:1px solid #ffffff55;background:#101b2ccc;color:white;font-size:21px;font-weight:900;touch-action:none}
+#look{position:absolute;bottom:84px;left:16px;color:#ffffffaa;font-size:11px}
+#cross{position:absolute;left:50%;top:50%;width:5px;height:5px;border-radius:50%;background:#fff9;box-shadow:0 0 5px #000}
+#start{position:fixed;inset:0;z-index:10;display:none;align-items:center;justify-content:center;flex-direction:column;background:linear-gradient(#05070a22,#05070a66);pointer-events:none}
+#welcome{font-size:clamp(22px,5vw,42px);font-weight:900;text-align:center;color:#fff;text-shadow:0 3px 15px #000,0 0 20px #ffb000;padding:12px 22px;background:#1119;border:1px solid #ffffff35;border-radius:16px;animation:pop 1s ease both}
+@keyframes pop{from{transform:scale(.7);opacity:0}to{transform:scale(1);opacity:1}}
+#mobileTip{position:absolute;right:14px;bottom:22px;color:#ffffff99;font-size:11px}
+#soundNotice{position:absolute;top:58px;left:14px;font-size:11px;color:#ffffffaa}
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="loading"><img src="logo.png" alt="Zouma City 16"><p>جاري تحميل حومة سيتي 16...</p><div class="loader"><i></i></div></div>
+<div id="start"><div id="welcome">مرحبا بك في حومة سيتي16</div></div>
+<div id="hud">
+ <div id="brand">🏙️ حومة سيتي 16</div><div id="bubble"></div><div id="cross"></div>
+ <div id="hint">WASD أو الأسهم للحركة • حرّك الفأرة لتدوير الكاميرا • اقترب من اسه أحمد وسيرين</div>
+ <div id="soundNotice">الصوت يعمل بعد أول تفاعل</div>
+ <div id="controls"><button class="ctrl" data-k="w">▲</button><button class="ctrl" data-k="a">◀</button><button class="ctrl" data-k="s">▼</button><button class="ctrl" data-k="d">▶</button></div>
+ <div id="look">اسحب الشاشة لتدوير الكاميرا 360°</div>
+</div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x9c9a91); scene.fog=new THREE.Fog(0x9c9a91,22,105);
+const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,180);
+const renderer=new THREE.WebGLRenderer({antialias:true}); renderer.setPixelRatio(Math.min(devicePixelRatio,1.8));renderer.setSize(innerWidth,innerHeight);
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.18;
+document.querySelector('#game').appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xffe6c3,0x343b4c,2.0));
+const sun=new THREE.DirectionalLight(0xffe1b1,3.0);sun.position.set(-22,35,18);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-45;sun.shadow.camera.right=45;sun.shadow.camera.top=45;sun.shadow.camera.bottom=-45;scene.add(sun);
+const mat=(c,rough=.9)=>new THREE.MeshStandardMaterial({color:c,roughness:rough});
+const stone=[0xbda88e,0xc9b69c,0xa99076,0xd0bea7,0x9f8c78,0xb4a18a];
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(150,150),mat(0x55514b));ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+function box(w,h,d,m,x,y,z,parent=scene){let o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
+function building(x,z,w,d,h,seed){
+ let m=mat(stone[seed%stone.length]);box(w,h,d,m,x,h/2,z);
+ // irregular roof parapet and terracotta details
+ box(w+.15,.35,d+.15,mat(0x75624f),x,h+.12,z);
+ for(let yy=2.1;yy<h-0.6;yy+=2.5){
+  for(let xx=-w/2+.8;xx<w/2-.4;xx+=1.65){
+   box(.72,1.15,.08,mat(0x493c32),x+xx,yy,z-d/2-.045);
+   box(.53,.85,.09,mat(0x9c7658),x+xx,yy,z-d/2-.1);
+   box(.12,1.25,.11,mat(0x493c32),x+xx-.36,yy,z-d/2-.12);
+  }
+ }
+ // balcony
+ if(seed%3!==0){box(w*.65,.14,.8,mat(0x514438),x,h*.55,z-d/2-.35);for(let i=-2;i<=2;i++)box(.055,.65,.055,mat(0x403b36),x+i*w*.13,h*.55+.34,z-d/2-.68)}
+ // rooftop chimney
+ box(.55,1,.55,mat(0x88735e),x+w*.27,h+.6,z+d*.2);
+}
+for(let i=0;i<13;i++){
+ let z=-38+i*6.1;building(-11,z,7.5,5.8,10+(i%4)*2,i);building(11,z,7.5,5.8,9+((i+2)%4)*2,i+2);
+}
+for(let i=0;i<7;i++){let x=-7+i*2.3;building(x,-43,2.1,4.2,8+(i%3)*2,i+1);building(x,43,2.1,4.2,8+((i+1)%3)*2,i+4)}
+// lane stones
+for(let z=-43;z<45;z+=2.5)for(let x=-2.2;x<=2.2;x+=2.2){let p=box(2.05,.035,2.35,mat((Math.floor(z+x)%2)?0x77716a:0x817a70),x,.025,z);p.receiveShadow=true}
+// street lamps
+for(let z=-30;z<36;z+=13){box(.13,4,.13,mat(0x282a2a),-4,2,z);box(.75,.12,.25,mat(0x292a2a),-4,4,z);let l=new THREE.PointLight(0xffc77b,1.2,9);l.position.set(-4,3.8,z);scene.add(l)}
+// shop signs
+for(let z=-32;z<37;z+=12){box(3.4,.75,.16,mat(0x273a36),-6.7,3.1,z-1.7);box(3.4,.75,.16,mat(0x663a27),6.7,3.1,z+1.6)}
+// pixel textures
+function pixelFace(beard=true,hair=0x29221e){
+ const c=document.createElement('canvas');c.width=64;c.height=64;const x=c.getContext('2d');
+ x.fillStyle='#d99b6d';x.fillRect(0,0,64,64);x.fillStyle='#f2b887';x.fillRect(5,8,54,43);
+ x.fillStyle='#2a211e';x.fillRect(4,0,56,12);x.fillRect(7,10,50,4);
+ x.fillStyle='#171514';x.fillRect(12,25,15,4);x.fillRect(38,25,15,4);
+ x.fillStyle='#fff';x.fillRect(13,30,13,7);x.fillRect(39,30,13,7);
+ x.fillStyle='#38251b';x.fillRect(17,30,7,8);x.fillRect(43,30,7,8);
+ x.fillStyle='#151515';x.fillRect(19,31,3,4);x.fillRect(45,31,3,4);
+ x.fillStyle='#a96f50';x.fillRect(29,34,7,12);x.fillRect(25,44,13,3);
+ if(beard){x.fillStyle='#382b25';x.fillRect(6,43,52,16);x.fillRect(12,39,10,9);x.fillRect(42,39,10,9);x.fillStyle='#b66e59';x.fillRect(25,49,14,3);x.fillStyle='#29201d';x.fillRect(29,54,8,3)}
+ x.fillStyle='#30251f';x.fillRect(60,33,3,3);
+ const t=new THREE.CanvasTexture(c);t.magFilter=THREE.NearestFilter;t.minFilter=THREE.NearestFilter;return new THREE.MeshStandardMaterial({map:t});
+}
+function person(x,z,shirt,pants,beard=true,scale=1){
+ let g=new THREE.Group();g.position.set(x,0,z);scene.add(g);
+ let skin=mat(0xd99b70),top=mat(shirt),leg=mat(pants),dark=mat(0x27201d);
+ box(.75,.78,.42,top,0,1.65,0,g);box(.28,.8,.32,leg,-.2,.8,0,g);box(.28,.8,.32,leg,.2,.8,0,g);
+ box(.27,.78,.3,top,-.53,1.65,0,g);box(.27,.78,.3,top,.53,1.65,0,g);
+ box(.66,.68,.55,skin,0,2.38,0,g);
+ box(.68,.22,.57,dark,0,2.78,0,g);
+ let face=new THREE.Mesh(new THREE.PlaneGeometry(.65,.64),pixelFace(beard));face.position.set(0,2.4,.282);g.add(face);
+ // strap across torso
+ let strap=box(.13,.95,.08,mat(0x26211e),-.12,1.68,.24,g);strap.rotation.z=-.55;
+ box(.5,.3,.17,mat(0xddd9cf),.12,1.2,.28,g);
+ g.scale.setScalar(scale);return g;
+}
+const player=person(0,14,0xe7e7e7,0x103f9d,true,1);
+const ahmed=person(-2.4,-1.7,0x344d66,0x343434,true,.95);
+const sereen=person(2.5,-1.5,0xb75a82,0x252e56,false,.95);
+// NPC labels
+function label(text,who){let c=document.createElement('canvas');c.width=256;c.height=64;let ctx=c.getContext('2d');ctx.fillStyle='#10151ddd';ctx.beginPath();ctx.roundRect(3,3,250,58,14);ctx.fill();ctx.font='bold 25px Arial';ctx.textAlign='center';ctx.fillStyle='white';ctx.fillText(text,128,42);let tex=new THREE.CanvasTexture(c);let s=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true}));s.scale.set(2.5,.62,1);s.position.set(0,3.45,0);who.add(s)}
+label('اسه أحمد',ahmed);label('سيرين',sereen);
+const crowd=[];for(let i=0;i<22;i++){let side=i%2? -1:1,z=-35+(i*7.7)%73;let p=person(side*(5.2+(i%3)*.7),z,[0x8e523d,0x445f70,0x4d6247,0x9a8a70][i%4],[0x252d3a,0x36322e,0x152f55][i%3],i%2===0,.72);crowd.push(p)}
+// distant alley arch
+box(1,.7,.7,mat(0x514436),-8,7,0);box(.8,.6,.8,mat(0x514436),8,7,0);
+// Audio from user videos (extracted tracks)
+const audio={green:new Audio('green.mp3'),blue:new Audio('blue.mp3'),red:new Audio('red.mp3')};
+Object.values(audio).forEach(a=>{a.preload='auto';a.volume=.9});
+let started=false,walkSoundPlayed=false,nearby=false;
+const keys={};addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(e.key.toLowerCase()))e.preventDefault();if(!started){started=true;document.querySelector('#soundNotice').style.display='none'}});
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+document.querySelectorAll('.ctrl').forEach(b=>{let k=b.dataset.k;b.addEventListener('pointerdown',e=>{keys[k]=true;started=true;b.setPointerCapture(e.pointerId)});['pointerup','pointercancel','lostpointercapture'].forEach(ev=>b.addEventListener(ev,()=>keys[k]=false))});
+let yaw=0,pitch=.18,drag=false,lastX=0,lastY=0;
+renderer.domElement.addEventListener('pointerdown',e=>{drag=true;lastX=e.clientX;lastY=e.clientY;renderer.domElement.setPointerCapture(e.pointerId);started=true});
+renderer.domElement.addEventListener('pointermove',e=>{if(!drag)return;let dx=e.clientX-lastX,dy=e.clientY-lastY;lastX=e.clientX;lastY=e.clientY;yaw-=dx*.006;pitch=Math.max(-.1,Math.min(.75,pitch+dy*.003))});
+renderer.domElement.addEventListener('pointerup',()=>drag=false);
+const bubble=document.querySelector('#bubble');
+function play(name){audio[name].currentTime=0;audio[name].play().catch(()=>{})}
+function distance(a,b){return Math.hypot(a.position.x-b.position.x,a.position.z-b.position.z)}
+let greetDone=false;
+function animate(){
+ requestAnimationFrame(animate);
+ let forward=(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0),side=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0);
+ let moving=!!(forward||side);
+ if(moving){let v=.105;player.position.x+= (Math.cos(yaw)*side+Math.sin(yaw)*forward)*v;player.position.z+=(-Math.sin(yaw)*side+Math.cos(yaw)*forward)*v;player.position.x=Math.max(-8,Math.min(8,player.position.x));player.position.z=Math.max(-41,Math.min(41,player.position.z));player.rotation.y=yaw;
+  if(!walkSoundPlayed&&started){play('red');walkSoundPlayed=true}
+ }
+ let d=Math.min(distance(player,ahmed),distance(player,sereen));
+ if(d<4.2&&!greetDone){greetDone=true;bubble.textContent='علاه سميتك ديدين كلاش';bubble.style.display='block';play('green');setTimeout(()=>{play('blue')},1000);setTimeout(()=>{bubble.style.display='none'},8500)}
+ if(d>6.5){greetDone=false}
+ let target=new THREE.Vector3(player.position.x+Math.sin(yaw)*8,3.5+pitch*3,player.position.z+Math.cos(yaw)*8);
+ camera.position.lerp(target,.12);camera.lookAt(player.position.x,1.5,player.position.z);
+ // keep greeting billboard visible near scene
+ renderer.render(scene,camera);
+}
+setTimeout(()=>{document.querySelector('#loading').style.opacity='0';setTimeout(()=>{document.querySelector('#loading').style.display='none';document.querySelector('#start').style.display='flex';setTimeout(()=>document.querySelector('#start').style.display='none',3200)},750)},2600);
+animate();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script>
+</body></html>
